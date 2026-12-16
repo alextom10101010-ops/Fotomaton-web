@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fotomatón voluntario</title>
+<style>
+body{font-family:system-ui,sans-serif;max-width:680px;margin:32px auto;padding:0 18px;background:#f5f6f8;color:#18202a}
+main{background:white;padding:24px;border-radius:16px;box-shadow:0 4px 20px #0001}
+button{padding:12px 18px;border:0;border-radius:9px;background:#2457d6;color:white;font-size:16px;margin:8px 6px 8px 0}
+button:disabled{opacity:.5} video,img{width:100%;max-width:480px;border-radius:12px;background:#111}
+.notice{background:#fff5d8;padding:12px;border-radius:8px}
+label{display:block;margin:14px 0}
+</style></head>
+<body><main>
+<h1>Fotomatón</h1>
+<p class="notice"><strong>Privacidad:</strong> esta página puede activar tu cámara solo si pulsas el botón. La foto no se envía automáticamente. Podrás revisarla y decidir si quieres enviarla por correo.</p>
+<h2>1. Activar cámara</h2>
+<button id="start">Activar cámara</button>
+<video id="video" autoplay playsinline hidden></video>
+<h2>2. Hacer fotografía</h2>
+<button id="capture" disabled>Hacer foto</button>
+<canvas id="canvas" hidden></canvas>
+<img id="preview" alt="Vista previa de la fotografía" hidden>
+<h2>3. Envío voluntario</h2>
+<label><input type="checkbox" id="consent"> He revisado la fotografía y autorizo expresamente su envío por correo electrónico.</label>
+<button id="send" disabled>Enviar fotografía</button>
+<p id="status" role="status"></p>
+</main>
+<script>
+const start=document.querySelector('#start'), video=document.querySelector('#video');
+const capture=document.querySelector('#capture'), canvas=document.querySelector('#canvas');
+const preview=document.querySelector('#preview'), consent=document.querySelector('#consent');
+const send=document.querySelector('#send'), status=document.querySelector('#status');
+let stream=null, photo=null;
+start.onclick=async()=>{try{stream=await navigator.mediaDevices.getUserMedia({video:true});video.srcObject=stream;video.hidden=false;capture.disabled=false;status.textContent='Cámara activada. Puedes hacer una foto cuando quieras.';}catch(e){status.textContent='No se pudo acceder a la cámara. Revisa los permisos.';}};
+capture.onclick=()=>{canvas.width=video.videoWidth;canvas.height=video.videoHeight;canvas.getContext('2d').drawImage(video,0,0);photo=canvas.toDataURL('image/jpeg',.85);preview.src=photo;preview.hidden=false;send.disabled=!(consent.checked);status.textContent='Revisa la foto antes de decidir si quieres enviarla.';};
+consent.onchange=()=>send.disabled=!(consent.checked&&!!photo);
+send.onclick=async()=>{if(!photo||!consent.checked)return;send.disabled=true;status.textContent='Enviando…';try{const r=await fetch('/send-photo',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({photo,consent:true})});const d=await r.json();if(!r.ok)throw new Error(d.error||'Error');status.textContent='Fotografía enviada correctamente.';}catch(e){status.textContent=e.message;}finally{send.disabled=!(consent.checked&&!!photo);}};
+window.addEventListener('beforeunload',()=>stream?.getTracks().forEach(t=>t.stop()));
+</script></body></html>
